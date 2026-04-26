@@ -79,26 +79,33 @@ impl MediaUrlConfig {
             return UrlValidation::Invalid(format!("Blocked scheme: {}", parsed.scheme()));
         }
 
-        // Check host
-        if let Some(host) = parsed.host_str() {
-            // Blocked hosts
-            for blocked in &self.blocked_hosts {
-                if host == blocked || host.ends_with(&format!(".{}", blocked)) {
-                    return UrlValidation::Invalid(format!("Blocked host: {}", host));
-                }
-            }
+        let host = match parsed.host() {
+            Some(host) => host,
+            None => return UrlValidation::Invalid("No host in URL".to_string()),
+        };
 
-            // IP address checks
-            if let Ok(ip) = host.parse::<IpAddr>() {
-                if !self.allow_loopback && ip.is_loopback() {
-                    return UrlValidation::Invalid("Loopback address not allowed".to_string());
-                }
-                if !self.allow_private_ips && is_private_ip(&ip) {
-                    return UrlValidation::Invalid("Private IP address not allowed".to_string());
-                }
+        let host_display = host.to_string();
+
+        // Blocked hosts
+        for blocked in &self.blocked_hosts {
+            if host_display == *blocked || host_display.ends_with(&format!(".{}", blocked)) {
+                return UrlValidation::Invalid(format!("Blocked host: {}", host_display));
             }
-        } else {
-            return UrlValidation::Invalid("No host in URL".to_string());
+        }
+
+        // IP address checks
+        let ip = match host {
+            url::Host::Ipv4(ip) => Some(IpAddr::V4(ip)),
+            url::Host::Ipv6(ip) => Some(IpAddr::V6(ip)),
+            url::Host::Domain(_) => None,
+        };
+        if let Some(ip) = ip {
+            if !self.allow_loopback && ip.is_loopback() {
+                return UrlValidation::Invalid("Loopback address not allowed".to_string());
+            }
+            if !self.allow_private_ips && is_private_ip(&ip) {
+                return UrlValidation::Invalid("Private IP address not allowed".to_string());
+            }
         }
 
         UrlValidation::Valid
@@ -111,10 +118,18 @@ fn is_private_ip(ip: &IpAddr) -> bool {
         IpAddr::V4(v4) => {
             v4.is_private()
                 || v4.is_link_local()
+                || v4.is_multicast()
+                || v4.is_unspecified()
                 || v4.octets()[0] == 100 && v4.octets()[1] >= 64 && v4.octets()[1] <= 127 // CGN
         }
         IpAddr::V6(v6) => {
-            v6.is_loopback() || v6.segments()[0] == 0xfe80 // link-local
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                // fc00::/7 unique local addresses
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                // fe80::/10 link-local addresses
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
         }
     }
 }
@@ -189,6 +204,33 @@ mod tests {
         let config = MediaUrlConfig::default();
         assert!(matches!(
             config.validate("http://127.0.0.1/secret"),
+            UrlValidation::Invalid(_)
+        ));
+    }
+
+    #[test]
+    fn test_ipv6_ula_blocked() {
+        let config = MediaUrlConfig::default();
+        assert!(matches!(
+            config.validate("http://[fc00::1]/image.png"),
+            UrlValidation::Invalid(_)
+        ));
+    }
+
+    #[test]
+    fn test_ipv6_unspecified_blocked() {
+        let config = MediaUrlConfig::default();
+        assert!(matches!(
+            config.validate("http://[::]/image.png"),
+            UrlValidation::Invalid(_)
+        ));
+    }
+
+    #[test]
+    fn test_ipv6_multicast_blocked() {
+        let config = MediaUrlConfig::default();
+        assert!(matches!(
+            config.validate("http://[ff02::1]/image.png"),
             UrlValidation::Invalid(_)
         ));
     }
