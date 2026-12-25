@@ -31,6 +31,8 @@ IOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 FEATURES_DIR="${IOS_DIR}/Packages/Features"
 REQUIRE_SIM="${FEATURE_TESTS_REQUIRE_SIM:-0}"
 REQUESTED_RUNTIME="${IOS_RUNTIME_MAJOR:-}"
+ONLY_PACKAGE="${FEATURE_TEST_PACKAGE:-}"
+DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-}"
 # shellcheck source=simulator-support.sh
 source "${SCRIPT_DIR}/simulator-support.sh"
 
@@ -41,13 +43,17 @@ note() { echo "::notice::$*" 2>/dev/null || echo "NOTE: $*"; }
 # --- Discover feature packages that actually carry tests -------------------
 PACKAGE_DIRS=()
 for dir in "${FEATURES_DIR}"/*/; do
+  if [ -n "${ONLY_PACKAGE}" ] && [ "$(basename "${dir}")" != "${ONLY_PACKAGE}" ]; then
+    continue
+  fi
   if find "${dir}Tests" -name '*.swift' -type f >/dev/null 2>&1 \
     && [ -n "$(find "${dir}Tests" -name '*.swift' -type f 2>/dev/null)" ]; then
     PACKAGE_DIRS+=("${dir%/}")
   fi
 done
 shared_package_dir="${IOS_DIR}/Packages/ThinClawWidgetKitShared"
-if [ -d "${shared_package_dir}/Tests" ] \
+if { [ -z "${ONLY_PACKAGE}" ] || [ "${ONLY_PACKAGE}" = "ThinClawWidgetKitShared" ]; } \
+  && [ -d "${shared_package_dir}/Tests" ] \
   && [ -n "$(find "${shared_package_dir}/Tests" -name '*.swift' -type f 2>/dev/null)" ]; then
   PACKAGE_DIRS+=("${shared_package_dir}")
 fi
@@ -111,9 +117,14 @@ for pkg_dir in "${PACKAGE_DIRS[@]}"; do
   echo "=============================================================="
   echo "==> xcodebuild test: ${pkg}"
   echo "=============================================================="
+  extra_args=()
+  if [ -n "${DERIVED_DATA_PATH}" ]; then
+    extra_args+=(-derivedDataPath "${DERIVED_DATA_PATH}")
+  fi
   if ( cd "${pkg_dir}" && xcodebuild test \
         -scheme "${pkg}" \
         -destination "${DESTINATION}" \
+        "${extra_args[@]}" \
         -skipPackagePluginValidation \
         CODE_SIGNING_ALLOWED=NO ); then
     echo "==> ${pkg}: PASSED"
