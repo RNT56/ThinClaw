@@ -99,7 +99,9 @@ jobs:
             exit 1
           fi
       - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny
       - name: Audit dependencies
         run: cargo deny check
 
@@ -266,14 +268,16 @@ jobs:
           sudo apt-get install -y libasound2-dev pkg-config
       - name: Install pinned bundled-extension toolchain
         if: matrix.name == 'all-features' || matrix.name == 'delta-bundled-wasm'
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-component@0.21.1
+      - name: Ensure wasm32-wasip2 target and pinned cargo-component version
+        if: matrix.name == 'all-features' || matrix.name == 'delta-bundled-wasm'
         run: |
           set -euo pipefail
           rustup target add wasm32-wasip2
           version="$(python3 scripts/ci/extension_registry.py tool-version)"
-          cargo install cargo-component --version "$version" --locked
           [[ "$(cargo component --version | awk '{print $NF}')" == "$version" ]]
-      - name: cargo check
-        run: cargo check --locked --workspace ${{ matrix.cargo-args }}
       - name: Parser, help, slash, and static-capability contract
         run: |
           cargo test --locked --test cli_surface_contract ${{ matrix.cargo-args }}
@@ -448,7 +452,9 @@ jobs:
       - name: Desktop local and remote fixture acceptance
         run: scripts/ci/desktop-fixture-acceptance.sh
       - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny
       - name: Backend dependency policy (licenses + bans + sources)
         working-directory: apps/desktop/backend
         run: cargo deny check licenses bans sources
@@ -922,6 +928,11 @@ jobs:
   windows-host-matrix:
     name: "Windows Host: ${{ matrix.name }}"
     runs-on: windows-2022
+    # Match feature-matrix: disable incremental & debug symbols to cut MSVC link/PDB time and disk usage.
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -942,8 +953,6 @@ jobs:
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
           key: windows-${{ matrix.name }}
-      - name: cargo check
-        run: cargo check --locked --workspace ${{ matrix.cargo-args }}
       - name: Compile tests (no run)
         run: cargo test --locked --workspace --no-run ${{ matrix.cargo-args }}
       - name: Windows parser, help, completion, and hidden-dispatch contract
@@ -955,6 +964,10 @@ jobs:
   windows-smoke:
     name: Windows Smoke
     runs-on: windows-2022
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1217,7 +1230,9 @@ jobs:
       - name: Prove extension lifecycle fails closed
         run: python3 -m unittest scripts.ci.test_extension_registry
       - name: Install cargo-deny
-        run: cargo install cargo-deny --version 0.19.1 --locked
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny@0.19.1
       - name: Audit every standalone extension lock graph
         shell: bash
         run: |
