@@ -73,6 +73,16 @@ jobs:
           echo "Selecting ${latest:-<none found>}"
           [ -n "$latest" ] && sudo xcode-select -s "$latest"
           swift --version
+      - name: Cache SwiftPM dependencies and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/Packages/${{ matrix.package }}/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.package }}-${{ hashFiles(format('apps/ios/Packages/{0}/Package.resolved', matrix.package), format('apps/ios/Packages/{0}/Package.swift', matrix.package)) }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.package }}-
+            spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Test
         run: swift test --package-path apps/ios/Packages/${{ matrix.package }}
 
@@ -92,6 +102,7 @@ jobs:
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4
         with:
           working_directory: apps/ios
+          cache: true
       - name: Check generated client freshness
         run: apps/ios/scripts/check-generated-drift.sh
 
@@ -119,6 +130,16 @@ jobs:
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4
         with:
           working_directory: apps/ios
+          cache: true
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/build/DerivedData/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/Package.swift', 'apps/ios/Project.swift') }}
+          restore-keys: |
+            xcode-spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Generate workspace (resolves SPM via xcodebuild)
         working-directory: apps/ios
         run: |
@@ -132,6 +153,7 @@ jobs:
             -workspace ThinClaw.xcworkspace \
             -scheme ThinClaw \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
             -resultBundlePath build/app-simulator.xcresult \
             CODE_SIGNING_ALLOWED=NO
       - name: Build app for a generic iOS device
@@ -141,9 +163,12 @@ jobs:
             -workspace ThinClaw.xcworkspace \
             -scheme ThinClaw \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO
       - name: Run app unit and UI tests
         working-directory: apps/ios
+        env:
+          DERIVED_DATA_PATH: build/DerivedData
         run: ./scripts/app-tests.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
@@ -182,6 +207,16 @@ jobs:
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4
         with:
           working_directory: apps/ios
+          cache: true
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/build/DerivedData/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/Package.swift', 'apps/ios/Project.swift') }}
+          restore-keys: |
+            xcode-spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Generate workspace (resolves SPM via xcodebuild)
         working-directory: apps/ios
         run: |
@@ -196,6 +231,7 @@ jobs:
             -workspace ThinClaw.xcworkspace \
             -scheme ThinClawWatch \
             -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build/DerivedData \
             -resultBundlePath build/watch-simulator.xcresult \
             CODE_SIGNING_ALLOWED=NO
       - name: Build the watch app for a generic device
@@ -205,6 +241,7 @@ jobs:
             -workspace ThinClaw.xcworkspace \
             -scheme ThinClawWatch \
             -destination 'generic/platform=watchOS' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
@@ -219,12 +256,23 @@ jobs:
   # -scheme <Package>` on a booted supported simulator. The required-simulator
   # flag below turns a missing runtime into a hard CI failure.
   feature-tests:
-    name: iOS package tests (latest simulator)
+    name: iOS package tests (${{ matrix.package }})
     runs-on: macos-15
     # Bounded so a hung simulator boot / test process can never hold the run
     # open (a stuck xcodebuild test otherwise inherits GitHub's 6h default).
     # Missing runtimes fail quickly; the cap only fires on a genuine hang.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - FeatureApprovals
+          - FeatureChat
+          - FeatureJobs
+          - FeatureOnboarding
+          - FeatureSessions
+          - FeatureSettings
+          - ThinClawWidgetKitShared
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Select newest Xcode
@@ -233,12 +281,24 @@ jobs:
           echo "Selecting ${latest:-<none found>}"
           [ -n "$latest" ] && sudo xcode-select -s "$latest"
           swift --version
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/build/DerivedData/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-spm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.package }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/Package.swift') }}
+          restore-keys: |
+            xcode-spm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.package }}-
+            xcode-spm-${{ runner.os }}-${{ runner.arch }}-
       - name: List available simulators
         run: xcrun simctl list devices available | grep -i ios || true
       - name: Run Feature package tests
         working-directory: apps/ios
         env:
           FEATURE_TESTS_REQUIRE_SIM: "1"
+          FEATURE_TEST_PACKAGE: ${{ matrix.package }}
+          DERIVED_DATA_PATH: ${{ github.workspace }}/apps/ios/build/DerivedData
         run: ./scripts/feature-tests.sh
 
   minimum-os-tests:
@@ -273,6 +333,16 @@ jobs:
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4
         with:
           working_directory: apps/ios
+          cache: true
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/build/DerivedData/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/Package.swift', 'apps/ios/Project.swift') }}
+          restore-keys: |
+            xcode-spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Generate workspace
         working-directory: apps/ios
         run: mise x -- ./scripts/tuist-generate.sh
@@ -283,6 +353,7 @@ jobs:
             -workspace ThinClaw.xcworkspace \
             -scheme ThinClaw \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
             -archivePath build/ThinClaw-unsigned.xcarchive \
             -resultBundlePath build/archive-validation.xcresult \
             CODE_SIGNING_ALLOWED=NO \
@@ -316,6 +387,7 @@ jobs:
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4
         with:
           working_directory: apps/ios
+          cache: true
       # Surface whether distribution credentials are configured. Secrets cannot
       # be referenced in job/step `if:` expressions, so we gate on an env var.
       - name: Check for distribution credentials
