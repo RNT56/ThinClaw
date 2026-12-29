@@ -32,10 +32,16 @@ fi
 
 wait_for_simulator_boot "${DEVICE_UDID}"
 
+extra_args=()
+if [ -n "${DERIVED_DATA_PATH:-}" ]; then
+  extra_args+=(-derivedDataPath "${DERIVED_DATA_PATH}")
+fi
+
 rm -rf build/app-tests.xcresult
 xcodebuild test \
   -workspace ThinClaw.xcworkspace \
   -scheme ThinClaw \
   -destination "platform=iOS Simulator,id=${DEVICE_UDID}" \
+  "${extra_args[@]}" \
   -resultBundlePath build/app-tests.xcresult \
   CODE_SIGNING_ALLOWED=NO
