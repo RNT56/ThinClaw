@@ -1,8 +1,8 @@
 name: Nightly
-# Runs the heavy, real-world `#[ignore]`d tests that PR/push CI deliberately
+# Manually runs the heavy, real-world `#[ignore]`d tests that full CI deliberately
 # skips: the Docker worker E2Es, the live-network WASM channel smoke, and the
 # Postgres-backed heartbeat integration test. Kept in its own workflow (like
-# fuzz.yml) so the PR-path CI in ci.yml stays fast and is never affected.
+# fuzz.yml) so the PR check in quick.yml stays fast and is never affected.
 #
 # Prerequisites matrix (see docs/remediation/13-test-and-ci-infrastructure.md):
 #   - nightly-docker-e2e   : Docker daemon + locally-built `thinclaw-worker:latest`.
@@ -24,8 +24,6 @@ name: Nightly
 #   - the quarantined `autonomous_campaign_..._end_to_end` (src/api/experiments.rs):
 #     masks an unfixed worktree/Docker lifecycle race; gated on its tracking issue.
 on:
-  schedule:
-    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:

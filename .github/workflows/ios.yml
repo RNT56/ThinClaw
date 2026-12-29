@@ -1,23 +1,8 @@
 name: iOS
 
+# For TestFlight, dispatch on the intended ios-v* tag. Branch runs only validate.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/ios/**"
-      - "clients/openapi/**"
-      - "scripts/ci/contract_drift.py"
-      - ".github/workflows/ios.yml"
-    # Tag pushes matching ios-v* trigger the TestFlight archive job below.
-    # (The path filter above does not apply to tag pushes.)
-    tags:
-      - "ios-v*"
-  pull_request:
-    paths:
-      - "apps/ios/**"
-      - "clients/openapi/**"
-      - "scripts/ci/contract_drift.py"
-      - ".github/workflows/ios.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -295,7 +280,7 @@ jobs:
             apps/ios/build/archive-validation.xcresult
             apps/ios/build/ThinClaw-unsigned.xcarchive
 
-  # TestFlight archive + export + upload. Runs only on an `ios-v*` tag push.
+  # TestFlight archive + export + upload. Dispatch only on an `ios-v*` tag.
   # Credential-gated: without the App Store Connect API key secrets (which the
   # public repo does not carry), the signing steps are skipped with a clear
   # message rather than failing — the archive requires an operator's own Apple

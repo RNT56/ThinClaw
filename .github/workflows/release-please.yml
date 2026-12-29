@@ -7,9 +7,6 @@ on:
         description: Existing draft tag whose core artifact build should be recovered
         required: false
         type: string
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -20,6 +17,7 @@ concurrency:
 
 jobs:
   release-please:
+    if: github.ref == 'refs/heads/main'
     name: Prepare release PR or recover draft release
     runs-on: ubuntu-latest
     outputs:
