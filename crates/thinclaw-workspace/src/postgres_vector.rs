@@ -316,10 +316,11 @@ pub async fn search_postgres_vectors(
     agent_id: Option<Uuid>,
     embedding: &[f32],
     embedding_model: Option<&str>,
-    limit: usize,
-    include_embeddings: bool,
-    path_prefixes: &[String],
+    config: &crate::search::SearchConfig,
 ) -> Result<Vec<RankedResult>, WorkspaceError> {
+    let limit = config.pre_fusion_limit;
+    let include_embeddings = config.enable_mmr;
+    let path_prefixes = config.path_prefixes.as_slice();
     validate_embedding_with_model(embedding, embedding_model)?;
     let dimension = embedding.len();
     if ann_index_for_dimension(dimension).is_none() {

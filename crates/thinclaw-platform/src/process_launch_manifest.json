@@ -3376,7 +3376,7 @@
         "strict:linux-bubblewrap",
         "compatibility:explicit-all-platforms"
       ],
-      "callsite_digest": "eee51bbac8bd6bc33470ed2fbb052e45919abf9d9cc355b235f8866c9496ce9f",
+      "callsite_digest": "cd56ab8ec1f842edb4257eb50111896e8b7fcb68b7eb2388c34c6286a4f50dca",
       "child_environment": "exact_reviewed",
       "classification": "production",
       "constructor": "tokio",
@@ -3418,7 +3418,7 @@
       "proof_id": "process-launch-b319ab09b8ea3e7eb13de34c",
       "rust_module": "thinclaw_tools::mcp::stdio",
       "source": "crates/thinclaw-tools/src/mcp/stdio.rs",
-      "source_line": 158,
+      "source_line": 157,
       "temp_policy": "launcher_private"
     },
     {

@@ -356,14 +356,11 @@ async fn tailscale_request_identity(
     // loopback and only when the runtime confirmed managed Serve (never
     // Funnel). Explicit mappings remain mandatory.
     if tailscale.allow_serve_proxy && source.ip().is_loopback() {
-        let Some(login) = headers
+        let login = headers
             .get("tailscale-user-login")
             .and_then(|value| value.to_str().ok())
             .map(str::trim)
-            .filter(|value| valid_gateway_identity_component(value))
-        else {
-            return None;
-        };
+            .filter(|value| valid_gateway_identity_component(value))?;
         let peer = TailscalePeerIdentity {
             node_id: String::new(),
             node_name: None,

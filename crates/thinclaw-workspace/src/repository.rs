@@ -734,19 +734,10 @@ impl Repository {
             Vec::new()
         };
 
-        let need_embeddings = config.enable_mmr;
         let vector_results = if config.use_vector {
             if let Some(embedding) = embedding {
-                self.vector_search(
-                    user_id,
-                    agent_id,
-                    embedding,
-                    embedding_model,
-                    config.pre_fusion_limit,
-                    need_embeddings,
-                    &config.path_prefixes,
-                )
-                .await?
+                self.vector_search(user_id, agent_id, embedding, embedding_model, &config)
+                    .await?
             } else {
                 Vec::new()
             }
@@ -844,7 +835,7 @@ impl Repository {
 
     /// Vector similarity search using pgvector cosine distance.
     ///
-    /// When `include_embeddings` is true, the embedding vectors are returned
+    /// When `config.enable_mmr` is true, the embedding vectors are returned
     /// in each `RankedResult` for downstream MMR re-ranking.
     async fn vector_search(
         &self,
@@ -852,9 +843,7 @@ impl Repository {
         agent_id: Option<Uuid>,
         embedding: &[f32],
         embedding_model: Option<&str>,
-        limit: usize,
-        include_embeddings: bool,
-        path_prefixes: &[String],
+        config: &SearchConfig,
     ) -> Result<Vec<RankedResult>, WorkspaceError> {
         let conn = self.conn().await?;
         search_postgres_vectors(
@@ -863,9 +852,7 @@ impl Repository {
             agent_id,
             embedding,
             embedding_model,
-            limit,
-            include_embeddings,
-            path_prefixes,
+            config,
         )
         .await
     }

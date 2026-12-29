@@ -737,8 +737,7 @@ impl McpClient {
         let handler: Arc<dyn McpInboundHandler> = runtime.clone();
         let transport = StdioTransport::spawn(
             &config.name,
-            command,
-            &config.args,
+            (command, &config.args),
             &config.env,
             secret_env,
             &config.roots_grants,
