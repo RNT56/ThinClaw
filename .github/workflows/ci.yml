@@ -367,6 +367,10 @@ jobs:
           cargo test --locked --test cli_coverage_manifest
 
   desktop-companion:
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     name: Desktop Companion
     runs-on: ubuntu-latest
     steps:
@@ -675,6 +679,10 @@ jobs:
         run: dbus-run-session -- bash scripts/ci/linux_desktop_sidecar_smoke.sh "${{ matrix.session }}"
 
   macos-host-regression:
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     name: macOS Host Regression
     runs-on: macos-15
     steps:
@@ -910,6 +918,10 @@ jobs:
         run: docker buildx build --platform linux/amd64 --build-arg THINCLAW_BINARY=thinclaw --load -t thinclaw:ci-light .
 
   windows-host-matrix:
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     name: "Windows Host: ${{ matrix.name }}"
     runs-on: windows-2022
     strategy:

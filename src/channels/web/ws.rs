@@ -1121,6 +1121,13 @@ mod tests {
     #[tokio::test]
     async fn test_handle_client_approval_invalid_uuid() {
         let state = make_test_state(None).await;
+        // The gateway checks ownership before it parses the request ID.
+        // An absent entry would only exercise the not-found path.
+        seed_pending_approval(
+            &state,
+            "not-a-uuid",
+            thinclaw_gateway::web::devices::ApprovalRisk::Low,
+        );
         let (direct_tx, mut direct_rx) = mpsc::channel(16);
         let identity = test_request_identity("user1");
 
