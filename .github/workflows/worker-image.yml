@@ -2,36 +2,6 @@ name: Worker Image
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - Dockerfile.worker
-      - Cargo.toml
-      - Cargo.lock
-      - rust-toolchain.toml
-      - src/**
-      - crates/**
-      - release/worker-image-lock.json
-      - release/worker-tools/**
-      - scripts/ci/worker_image_contract.py
-      - scripts/ci/test_worker_image_contract.py
-      - scripts/ci/test_worker_image_health.sh
-      - .github/workflows/worker-image.yml
-  push:
-    branches:
-      - main
-    paths:
-      - Dockerfile.worker
-      - Cargo.toml
-      - Cargo.lock
-      - rust-toolchain.toml
-      - src/**
-      - crates/**
-      - release/worker-image-lock.json
-      - release/worker-tools/**
-      - scripts/ci/worker_image_contract.py
-      - scripts/ci/test_worker_image_contract.py
-      - scripts/ci/test_worker_image_health.sh
-      - .github/workflows/worker-image.yml
 
 concurrency:
   group: worker-image-${{ github.ref }}

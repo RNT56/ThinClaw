@@ -126,8 +126,7 @@ impl StdioTransport {
     /// Spawn a new stdio transport from a command and arguments.
     pub fn spawn(
         server_name: impl Into<String>,
-        command: &str,
-        args: &[String],
+        (command, args): (&str, &[String]),
         env: &BTreeMap<String, String>,
         secret_env: &BTreeMap<String, String>,
         roots_grants: &[String],
@@ -423,17 +422,17 @@ fn prepare_stdio_launch(
             executable.as_os_str().to_os_string(),
         ];
         launch_args.extend(args.iter().map(OsString::from));
-        return Ok(PreparedStdioLaunch {
+        Ok(PreparedStdioLaunch {
             program: sandbox.to_path_buf(),
             args: launch_args,
             enforcement: "macos-seatbelt",
-        });
+        })
     }
 
     #[cfg(target_os = "linux")]
     {
         let wrapper = resolve_linux_bubblewrap()?;
-        return Ok(PreparedStdioLaunch {
+        Ok(PreparedStdioLaunch {
             program: wrapper,
             args: linux_mcp_bubblewrap_args(
                 executable,
@@ -443,7 +442,7 @@ fn prepare_stdio_launch(
                 isolation.allow_network,
             ),
             enforcement: "linux-bubblewrap",
-        });
+        })
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
@@ -606,8 +605,7 @@ fn seatbelt_escape(path: &Path) -> String {
     path.to_string_lossy()
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
-        .replace('\n', "")
-        .replace('\r', "")
+        .replace(['\n', '\r'], "")
 }
 
 #[cfg(target_os = "linux")]
@@ -1452,8 +1450,10 @@ mod tests {
         let isolation = compatibility_isolation(5);
         let transport = StdioTransport::spawn(
             "exit-test",
-            "/bin/sh",
-            &["-c".to_string(), "IFS= read -r line; exit 23".to_string()],
+            (
+                "/bin/sh",
+                &["-c".to_string(), "IFS= read -r line; exit 23".to_string()],
+            ),
             &BTreeMap::new(),
             &BTreeMap::new(),
             &[],
@@ -1479,11 +1479,13 @@ mod tests {
         let transport = Arc::new(
             StdioTransport::spawn(
                 "duplicate-test",
-                "/bin/sh",
-                &[
-                    "-c".to_string(),
-                    "while IFS= read -r line; do :; done".to_string(),
-                ],
+                (
+                    "/bin/sh",
+                    &[
+                        "-c".to_string(),
+                        "while IFS= read -r line; do :; done".to_string(),
+                    ],
+                ),
                 &BTreeMap::new(),
                 &BTreeMap::new(),
                 &[],
@@ -1527,12 +1529,11 @@ mod tests {
         let isolation = compatibility_isolation(5);
         let transport = StdioTransport::spawn(
             "normal-test",
-            "/bin/sh",
-            &[
+            ("/bin/sh", &[
                 "-c".to_string(),
                 "IFS= read -r line; printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}'"
                     .to_string(),
-            ],
+            ]),
             &BTreeMap::new(),
             &BTreeMap::new(),
             &[],
@@ -1555,11 +1556,13 @@ mod tests {
         let isolation = compatibility_isolation(1);
         let transport = StdioTransport::spawn(
             "hang-test",
-            "/bin/sh",
-            &[
-                "-c".to_string(),
-                "while IFS= read -r line; do sleep 30; done".to_string(),
-            ],
+            (
+                "/bin/sh",
+                &[
+                    "-c".to_string(),
+                    "while IFS= read -r line; do sleep 30; done".to_string(),
+                ],
+            ),
             &BTreeMap::new(),
             &BTreeMap::new(),
             &[],
@@ -1609,12 +1612,11 @@ mod tests {
         };
         let transport = StdioTransport::spawn(
             "strict-file-test",
-            "/bin/sh",
-            &[
+            ("/bin/sh", &[
                 "-c".to_string(),
                 "IFS= read -r line; if /bin/cat \"$DENIED_TEST_FILE\" >/dev/null 2>&1; then denied=false; else denied=true; fi; printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"denied\":%s}}\\n' \"$denied\""
                     .to_string(),
-            ],
+            ]),
             &env,
             &BTreeMap::new(),
             &[],
@@ -1658,12 +1660,11 @@ mod tests {
         };
         let transport = StdioTransport::spawn(
             "strict-grant-test",
-            "/bin/sh",
-            &[
+            ("/bin/sh", &[
                 "-c".to_string(),
                 "IFS= read -r line; if /bin/cat \"$GRANTED_TEST_READ\" >/dev/null 2>&1 && printf allowed > \"$GRANTED_TEST_WRITE\"; then allowed=true; else allowed=false; fi; printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"allowed\":%s}}\\n' \"$allowed\""
                     .to_string(),
-            ],
+            ]),
             &env,
             &BTreeMap::new(),
             &roots,
@@ -1697,12 +1698,11 @@ mod tests {
         };
         let transport = StdioTransport::spawn(
             "strict-network-test",
-            "/bin/sh",
-            &[
+            ("/bin/sh", &[
                 "-c".to_string(),
                 "IFS= read -r line; if /usr/bin/nc -z -w 1 127.0.0.1 \"$DENIED_TEST_PORT\" >/dev/null 2>&1; then denied=false; else denied=true; fi; printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"denied\":%s}}\\n' \"$denied\""
                     .to_string(),
-            ],
+            ]),
             &env,
             &BTreeMap::new(),
             &[],

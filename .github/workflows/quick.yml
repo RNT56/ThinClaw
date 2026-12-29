@@ -1,0 +1,32 @@
+name: CI
+# Keep the release credential gate's trusted workflow_run source on pull requests.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge-dependency-guard:
+    name: Edge dependency guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c # master
+        with:
+          toolchain: 1.94.0
+      - name: Verify edge avoids heavy dependency families
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo tree --no-default-features --features edge > cargo-tree-edge.txt
+          if grep -nE "wasmtime|wasmtime-wasi|wasmparser|bollard|tokio-postgres|deadpool-postgres|chromiumoxide|nostr-sdk|pdf-extract" cargo-tree-edge.txt; then
+            echo "edge profile pulled in a heavy dependency"
+            exit 1
+          fi

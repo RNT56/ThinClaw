@@ -666,9 +666,9 @@ impl ContributionRuntime {
         error_code: Option<&str>,
     ) {
         let providers = self.providers.read().await;
-        if !providers
+        if providers
             .get(&record.qualified_id)
-            .is_some_and(|current| current.generation == record.generation)
+            .is_none_or(|current| current.generation != record.generation)
         {
             return;
         }
@@ -1113,9 +1113,11 @@ mod tests {
     use crate::identity::ConversationKind;
     use crate::secrets::{InMemorySecretsStore, SecretsCrypto};
 
+    type ResponseQueue = VecDeque<Result<Vec<u8>, &'static str>>;
+
     #[derive(Default)]
     struct FakeTransport {
-        responses: Mutex<HashMap<String, VecDeque<Result<Vec<u8>, &'static str>>>>,
+        responses: Mutex<HashMap<String, ResponseQueue>>,
         requests: Mutex<Vec<CapturedRequest>>,
     }
 

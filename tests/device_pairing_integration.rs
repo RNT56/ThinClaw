@@ -93,7 +93,39 @@ impl Drop for HomeOverride {
 /// `THINCLAW_HOME` to this test's still-running background server task),
 /// and the shared state.
 async fn start_isolated_server() -> (SocketAddr, HomeOverride, Arc<GatewayState>) {
+    start_with_pending_approvals(Vec::new()).await
+}
+
+async fn start_with_pending_approvals(
+    pending: Vec<thinclaw_gateway::web::types::PendingApprovalEntry>,
+) -> (SocketAddr, HomeOverride, Arc<GatewayState>) {
     let home = HomeOverride::new().await;
+    // Load the same owned records that the gateway restores on restart.
+    // Keep the durable fixture inside this test's isolated home.
+    let pending_approvals = if pending.is_empty() {
+        thinclaw::channels::web::server::PendingApprovalsStore::in_memory()
+    } else {
+        let dir = home.path().join("mobile");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut records = serde_json::Map::new();
+        for entry in pending {
+            let id = entry.request_id.clone();
+            let mut record = serde_json::to_value(entry).unwrap();
+            record["owner"] = serde_json::json!({
+                "principal_id": "test-user",
+                "actor_id": "test-actor"
+            });
+            records.insert(id, record);
+        }
+        std::fs::write(
+            dir.join("pending-approvals.json"),
+            serde_json::to_vec(&records).unwrap(),
+        )
+        .unwrap();
+        let store = thinclaw::channels::web::server::PendingApprovalsStore::persisted_default();
+        store.ensure_ready().unwrap();
+        store
+    };
 
     // Mark TLS explicitly inactive for this process before the server binds
     // — mirrors what `start_server` itself does when `GATEWAY_TLS=off`, and
@@ -149,9 +181,7 @@ async fn start_isolated_server() -> (SocketAddr, HomeOverride, Arc<GatewayState>
         channel_manager: None,
         hooks: None,
         device_registry,
-        pending_approvals: Arc::new(
-            thinclaw::channels::web::server::PendingApprovalsStore::in_memory(),
-        ),
+        pending_approvals: Arc::new(pending_approvals),
     });
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
@@ -804,31 +834,46 @@ async fn test_watch_companion_high_risk_approve_is_forbidden_but_low_risk_ok() {
     use thinclaw_gateway::web::devices::ApprovalRisk;
     use thinclaw_gateway::web::types::PendingApprovalEntry;
 
-    let (addr, _home, state) = start_isolated_server().await;
+    use thinclaw_gateway::web::identity::{GatewayAuthSource, GatewayRequestIdentity};
+
+    let high_id = uuid::Uuid::new_v4().to_string();
+    let low_id = uuid::Uuid::new_v4().to_string();
+    let entry = |id: &str, risk| PendingApprovalEntry {
+        request_id: id.to_owned(),
+        tool_name: "some_tool".to_string(),
+        description: String::new(),
+        parameters: "{}".to_string(),
+        risk,
+        thread_id: None,
+        created_at: "2024-01-01T00:00:00+00:00".to_string(),
+    };
+    let (addr, _home, state) = start_with_pending_approvals(vec![
+        entry(&high_id, ApprovalRisk::High),
+        entry(&low_id, ApprovalRisk::Low),
+    ])
+    .await;
+    let owner = GatewayRequestIdentity::new(
+        "test-user",
+        "test-actor",
+        GatewayAuthSource::DeviceToken,
+        false,
+    );
+    let pending = |id: &str| {
+        state
+            .pending_approvals
+            .entries_for(&owner)
+            .unwrap()
+            .iter()
+            .any(|entry| entry.request_id == id)
+    };
+    assert!(pending(&high_id) && pending(&low_id));
     let (_parent_id, parent_token) = pair_phone(addr, "My Phone").await;
     let resp = create_companion(addr, &parent_token, "My Watch").await;
     let body: serde_json::Value = resp.json().await.unwrap();
     let companion_token = body["token"].as_str().unwrap().to_string();
 
-    let seed = |request_id: &str, risk: ApprovalRisk| {
-        state.pending_approvals.lock().unwrap().insert(
-            request_id.to_string(),
-            PendingApprovalEntry {
-                request_id: request_id.to_string(),
-                tool_name: "some_tool".to_string(),
-                description: String::new(),
-                parameters: "{}".to_string(),
-                risk,
-                thread_id: None,
-                created_at: "2024-01-01T00:00:00+00:00".to_string(),
-            },
-        );
-    };
-
     // High-risk approve from the watch companion → 403, and the pending entry
     // must survive (decision was not submitted).
-    let high_id = uuid::Uuid::new_v4().to_string();
-    seed(&high_id, ApprovalRisk::High);
     let resp = client()
         .post(format!("http://{addr}/api/chat/approval"))
         .header("Authorization", format!("Bearer {companion_token}"))
@@ -842,11 +887,7 @@ async fn test_watch_companion_high_risk_approve_is_forbidden_but_low_risk_ok() {
         "watch companion must be refused a high-risk approval server-side"
     );
     assert!(
-        state
-            .pending_approvals
-            .lock()
-            .unwrap()
-            .contains_key(&high_id),
+        pending(&high_id),
         "a rejected high-risk approval must not drop the pending entry"
     );
 
@@ -855,8 +896,6 @@ async fn test_watch_companion_high_risk_approve_is_forbidden_but_low_risk_ok() {
     // crucially NOT 403 — the low-risk decision was allowed through the gate.
     // Because the agent loop did not accept it, the durable entry must remain
     // available for a retry from this or another surface.
-    let low_id = uuid::Uuid::new_v4().to_string();
-    seed(&low_id, ApprovalRisk::Low);
     let resp = client()
         .post(format!("http://{addr}/api/chat/approval"))
         .header("Authorization", format!("Bearer {companion_token}"))
@@ -870,11 +909,7 @@ async fn test_watch_companion_high_risk_approve_is_forbidden_but_low_risk_ok() {
         "a low-risk approval must pass the watch gate and reach submission"
     );
     assert!(
-        state
-            .pending_approvals
-            .lock()
-            .unwrap()
-            .contains_key(&low_id),
+        pending(&low_id),
         "an unaccepted low-risk decision must remain pending for retry"
     );
 }

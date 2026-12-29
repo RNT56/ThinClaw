@@ -64,6 +64,9 @@ expression: settings
     "apns_enabled": false,
     "browser_push_enabled": false,
     "telegram_owner_id": null,
+    "telegram_enabled": false,
+    "telegram_dm_policy": null,
+    "telegram_groups_enabled": true,
     "telegram_stream_mode": null,
     "telegram_transport_mode": "auto",
     "telegram_subagent_session_mode": "temp_topic",
@@ -76,6 +79,7 @@ expression: settings
     "slack_bot_token": null,
     "slack_app_token": null,
     "slack_allow_from": null,
+    "slack_dm_policy": null,
     "nostr_enabled": false,
     "nostr_relays": null,
     "nostr_owner_pubkey": null,
@@ -141,10 +145,14 @@ expression: settings
   "extensions": {
     "user_tools_dir": "[home]/.thinclaw/user-tools",
     "allow_native_plugins": false,
+    "allow_unsafe_in_process_native_plugins": false,
     "require_plugin_signatures": true,
     "trusted_manifest_keys": [],
     "trusted_manifest_public_keys": {},
-    "native_plugin_allowlist_dirs": []
+    "native_plugin_allowlist_dirs": [],
+    "contribution_manifest_dirs": [],
+    "active_memory_provider": null,
+    "active_context_providers": []
   },
   "notifications": {
     "preferred_channel": null,

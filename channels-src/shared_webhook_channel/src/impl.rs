@@ -469,7 +469,7 @@ fn normalize_chat_type(value: &str) -> String {
         "group" | "room" | "channel" | "team" | "guild" | "space" | "chat" => {
             "group".to_string()
         }
-        other if other.is_empty() => "dm".to_string(),
+        "" => "dm".to_string(),
         other => other.to_string(),
     }
 }

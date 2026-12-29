@@ -153,7 +153,7 @@ fn web_search(
         return Err("Query too long (max 400 characters)".to_string());
     }
 
-    let count = count.unwrap_or(DEFAULT_RESULTS).min(MAX_RESULTS).max(1);
+    let count = count.unwrap_or(DEFAULT_RESULTS).clamp(1, MAX_RESULTS);
     let country = country.unwrap_or("US");
     let search_lang = search_lang.unwrap_or("en");
 
@@ -219,7 +219,7 @@ fn news_search(query: &str, count: Option<u32>, country: Option<&str>) -> Result
         return Err("Query too long (max 400 characters)".to_string());
     }
 
-    let count = count.unwrap_or(DEFAULT_RESULTS).min(MAX_RESULTS).max(1);
+    let count = count.unwrap_or(DEFAULT_RESULTS).clamp(1, MAX_RESULTS);
     let country = country.unwrap_or("US");
 
     let url = format!(

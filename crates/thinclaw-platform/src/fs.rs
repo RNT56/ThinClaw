@@ -724,6 +724,58 @@ fn rename_no_replace_impl(source: &Path, destination: &Path) -> std::io::Result<
     std::fs::rename(source, destination)
 }
 
+/// Create (or validate) a state directory and make it owner-private. The final
+/// component must be a real directory; symlinks and non-directory targets are
+/// rejected so security-sensitive state cannot be redirected unexpectedly.
+pub fn ensure_private_directory(path: &Path) -> std::io::Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(std::io::Error::other(
+                "private state path is not a real directory",
+            ));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::create_dir_all(path)?;
+            let metadata = std::fs::symlink_metadata(path)?;
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(std::io::Error::other(
+                    "private state path is not a real directory",
+                ));
+            }
+        }
+        Err(error) => return Err(error),
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+/// Validate an existing state file and make it readable/writable only by its
+/// owner. Missing files are allowed so callers can harden optional sidecars.
+pub fn harden_private_regular_file(path: &Path) -> std::io::Result<()> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(std::io::Error::other(
+            "private state file is not a regular file",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -956,55 +1008,4 @@ mod tests {
         std::os::unix::fs::symlink(&directory, &link).unwrap();
         assert!(ensure_private_directory(&link).is_err());
     }
-}
-/// Create (or validate) a state directory and make it owner-private. The final
-/// component must be a real directory; symlinks and non-directory targets are
-/// rejected so security-sensitive state cannot be redirected unexpectedly.
-pub fn ensure_private_directory(path: &Path) -> std::io::Result<()> {
-    match std::fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-            return Err(std::io::Error::other(
-                "private state path is not a real directory",
-            ));
-        }
-        Ok(_) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            std::fs::create_dir_all(path)?;
-            let metadata = std::fs::symlink_metadata(path)?;
-            if metadata.file_type().is_symlink() || !metadata.is_dir() {
-                return Err(std::io::Error::other(
-                    "private state path is not a real directory",
-                ));
-            }
-        }
-        Err(error) => return Err(error),
-    }
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
-}
-
-/// Validate an existing state file and make it readable/writable only by its
-/// owner. Missing files are allowed so callers can harden optional sidecars.
-pub fn harden_private_regular_file(path: &Path) -> std::io::Result<()> {
-    let metadata = match std::fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error),
-    };
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(std::io::Error::other(
-            "private state file is not a regular file",
-        ));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    }
-    Ok(())
 }

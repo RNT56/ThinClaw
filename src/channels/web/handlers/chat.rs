@@ -470,18 +470,14 @@ pub(crate) fn device_revocation_guard(
 /// revocation is re-checked even when an SSE or WebSocket connection would
 /// otherwise remain open indefinitely. Clients reconnect through middleware;
 /// bearer/device streams retain their existing lifetime behavior.
-pub(crate) fn passwordless_reauthentication_guard(
-    auth_source: GatewayAuthSource,
-) -> impl std::future::Future<Output = ()> + Send + 'static {
-    async move {
-        if matches!(
-            auth_source,
-            GatewayAuthSource::TailscaleWhois | GatewayAuthSource::TailscaleServe
-        ) {
-            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-        } else {
-            std::future::pending::<()>().await;
-        }
+pub(crate) async fn passwordless_reauthentication_guard(auth_source: GatewayAuthSource) {
+    if matches!(
+        auth_source,
+        GatewayAuthSource::TailscaleWhois | GatewayAuthSource::TailscaleServe
+    ) {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+    } else {
+        std::future::pending::<()>().await;
     }
 }
 

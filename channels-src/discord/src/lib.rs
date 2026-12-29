@@ -298,7 +298,7 @@ impl Guest for DiscordChannel {
         let metadata: DiscordMessageMetadata = serde_json::from_str(&response.metadata_json)
             .map_err(|e| format!("Failed to parse metadata: {}", e))?;
         let metadata_json = serde_json::from_str::<serde_json::Value>(&response.metadata_json)
-            .unwrap_or_else(|_| serde_json::Value::Null);
+            .unwrap_or(serde_json::Value::Null);
         let attachments = metadata_json
             .get("response_attachments")
             .cloned()
