@@ -459,10 +459,14 @@ async fn test_supported_vector_queries_have_valid_hnsw_plans() {
     let Some(pool) = get_pool().await else {
         return;
     };
-    let conn = pool.get().await.expect("get PostgreSQL plan connection");
-    conn.batch_execute("SET enable_seqscan = off")
+    let mut client = pool.get().await.expect("get PostgreSQL plan connection");
+    let conn = client.transaction().await.expect("start plan contract");
+    // On a tiny fixture Postgres can otherwise prefer a document bitmap
+    // scan plus a sort. Test whether the real query supports ordered HNSW
+    // access, independently of the cost estimate on this empty database.
+    conn.batch_execute("SET LOCAL enable_seqscan = off; SET LOCAL enable_sort = off")
         .await
-        .expect("disable sequential plans for index contract");
+        .expect("prefer index-ordered access for the plan contract");
 
     for index in ANN_INDEXES {
         let mut query = vec![0.0f32; index.dimension];
@@ -505,9 +509,7 @@ async fn test_supported_vector_queries_have_valid_hnsw_plans() {
         );
     }
 
-    conn.batch_execute("RESET enable_seqscan")
-        .await
-        .expect("restore planner setting");
+    conn.rollback().await.expect("restore planner settings");
 }
 
 /// Reproducible performance proof for issue #370.

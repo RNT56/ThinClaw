@@ -96,6 +96,7 @@ pub fn canonical_cli_leaf_effect(path: &str) -> Result<CliLeafEffect, String> {
         "init",
         "install",
         "install-defaults",
+        "isolation",
         "launch",
         "launch-test",
         "link",
@@ -128,6 +129,7 @@ pub fn canonical_cli_leaf_effect(path: &str) -> Result<CliLeafEffect, String> {
         "set-preferred-channel",
         "setup",
         "snapshot",
+        "spawn",
         "start",
         "stop",
         "submit",
@@ -301,6 +303,18 @@ mod tests {
             canonical_cli_leaf_effect("setup reset"),
             Ok(CliLeafEffect::Mutating(
                 MutationExecutionPolicy::StoppedExclusive
+            ))
+        );
+        assert_eq!(
+            canonical_cli_leaf_effect("extensions mcp server isolation"),
+            Ok(CliLeafEffect::Mutating(
+                MutationExecutionPolicy::ActiveCoordinated
+            ))
+        );
+        assert_eq!(
+            canonical_cli_leaf_effect("subagents spawn"),
+            Ok(CliLeafEffect::Mutating(
+                MutationExecutionPolicy::RuntimeRequired
             ))
         );
         assert!(canonical_cli_leaf_effect("config frobnicate").is_err());
